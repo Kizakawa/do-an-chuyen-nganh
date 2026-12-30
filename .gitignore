@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.env
+.env.production
+*.dump
+.venv/
+dist/
+build/
+artifacts/
+*.egg-info/
+.aws/
+.DS_Store

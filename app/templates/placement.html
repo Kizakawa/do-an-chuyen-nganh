@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Khảo sát Chẩn đoán &amp; Khái niệm · Python Practice Lab{% endblock %}
+{% block content %}
+  <section class="hero compact">
+    <p class="eyebrow">Tham khảo kiến thức nền &amp; Đọc hiểu mã nguồn</p>
+    <h1>Khảo sát Chẩn đoán Đầu kỳ &amp; Kiểm tra Khái niệm</h1>
+    <p>
+      Bài khảo sát 8 câu giúp bạn tự rà soát các chủ đề còn vướng và giúp giảng viên nắm mặt bằng lớp đầu kỳ.
+      Kết quả <strong>không khóa bài tập, không dùng để gắn nhãn cố định hay nhảy cấp</strong>.
+    </p>
+  </section>
+
+  <section class="panel section-block" id="placement-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Phần 1 · Khảo sát Chẩn đoán</p>
+        <h2>Khảo sát Kiến thức Nền (8 câu tham khảo L1–L4)</h2>
+      </div>
+      {% if profile.latest_placement %}
+        <span class="status-pill success">
+          Lần gần nhất: {{ profile.latest_placement.total_score }}/{{ profile.latest_placement.max_score }} · Gợi ý ôn: {{ profile.latest_placement.assessed_level }}
+        </span>
+      {% else %}
+        <span class="status-pill neutral">Chưa thực hiện</span>
+      {% endif %}
+    </div>
+
+    <form id="placement-form" class="quiz-form">
+      {% for q in placement_questions %}
+        <fieldset class="question-card" data-question-id="{{ q.id }}">
+          <legend>
+            <span class="level-badge small level-{{ q.difficulty_level | lower }}">{{ q.difficulty_level }}</span>
+            <span class="tag-pill">{{ q.topic_name }}</span>
+            <strong>Câu {{ loop.index }}:</strong> {{ q.prompt }}
+          </legend>
+          {% if q.code %}
+            <pre class="quiz-code"><code>{{ q.code }}</code></pre>
+          {% endif %}
+          <div class="option-list">
+            {% for opt in q.options %}
+              <label class="option-item">
+                <input type="radio" name="{{ q.id }}" value="{{ opt.key }}">
+                <span><strong>{{ opt.key }}.</strong> {{ opt.label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <div class="question-feedback" hidden></div>
+        </fieldset>
+      {% endfor %}
+
+      <div class="editor-actions">
+        <button id="submit-placement" class="button primary" type="submit">Nộp khảo sát &amp; Xem giải thích</button>
+        <span id="placement-status" role="status"></span>
+      </div>
+    </form>
+
+    <section id="placement-result" class="result-box" hidden>
+      <h3>Kết quả Khảo sát Chẩn đoán</h3>
+      <div id="placement-summary-card" class="diagnostic-summary"></div>
+      <div id="placement-rec-links" class="editor-actions"></div>
+    </section>
+  </section>
+
+  <section class="section-block" id="concept-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Phần 2 · Code Tracing &amp; Concept Checks</p>
+        <h2>Kiểm tra Đọc hiểu &amp; Bẫy Tư duy</h2>
+      </div>
+    </div>
+    <p class="muted-copy">
+      Mỗi mô-đun gồm 3 câu hỏi đọc hiểu vết chạy biến kèm giải thích chi tiết từng phương án sai.
+    </p>
+
+    <div class="concept-grid">
+      {% for mod in concept_modules %}
+        <article class="panel concept-card" id="{{ mod.module_key }}">
+          <div class="section-heading">
+            <div>
+              <div class="badge-row">
+                <span class="level-badge small level-{{ mod.difficulty_level | lower }}">{{ mod.difficulty_level }}</span>
+                <span class="tag-pill">{{ mod.topic_name }}</span>
+                <span class="tag-pill">+{{ mod.xp_reward }} XP</span>
+              </div>
+              <h3>{{ mod.title }}</h3>
+              <p class="muted-copy">{{ mod.description }}</p>
+            </div>
+            <span class="status-pill {{ 'success' if mod.passed else 'neutral' }}" data-module-badge="{{ mod.module_key }}">
+              {% if mod.passed %}
+                Đã đạt ({{ mod.best_score }}/{{ mod.question_count }})
+              {% elif mod.attempts > 0 %}
+                Cao nhất: {{ mod.best_score }}/{{ mod.question_count }}
+              {% else %}
+                Chưa làm
+              {% endif %}
+            </span>
+          </div>
+
+          <details {{ 'open' if loop.first else '' }}>
+            <summary>Mở {{ mod.question_count }} câu hỏi tương tác</summary>
+            <form class="quiz-form concept-form" data-module-key="{{ mod.module_key }}">
+              {% for q in mod.questions %}
+                <fieldset class="question-card" data-question-id="{{ q.id }}">
+                  <legend><strong>Câu {{ loop.index }}:</strong> {{ q.prompt }}</legend>
+                  {% if q.code %}
+                    <pre class="quiz-code"><code>{{ q.code }}</code></pre>
+                  {% endif %}
+                  <div class="option-list">
+                    {% for opt in q.options %}
+                      <label class="option-item">
+                        <input type="radio" name="{{ mod.module_key }}__{{ q.id }}" data-qid="{{ q.id }}" value="{{ opt.key }}">
+                        <span><strong>{{ opt.key }}.</strong> {{ opt.label }}</span>
+                      </label>
+                    {% endfor %}
+                  </div>
+                  <div class="question-feedback" hidden></div>
+                </fieldset>
+              {% endfor %}
+              <div class="editor-actions">
+                <button class="button primary" type="submit">Nộp mô-đun {{ mod.difficulty_level }}</button>
+                <span class="concept-status" role="status"></span>
+              </div>
+            </form>
+          </details>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', path='/placement.js') }}" defer></script>
+{% endblock %}

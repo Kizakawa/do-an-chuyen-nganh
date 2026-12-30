@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% block title %}Quản lý Lớp &amp; Phân tích Sư phạm · Giảng viên{% endblock %}
+{% block content %}
+  <section class="hero compact">
+    <p class="eyebrow">Instructor Console · Teacher-in-the-Loop</p>
+    <h1>Bảng điều khiển Giảng viên &amp; Quản lý Học phần</h1>
+    <p>
+      Theo dõi lỗi phổ biến của lớp, hỗ trợ sinh viên bế tắc sau khi hết lượt AI,
+      giao bài tập theo tuần (bật/tắt AI riêng từng bài), soạn đề <code>function</code>/<code>stdin-stdout</code> và nhập/xuất CSV.
+    </p>
+  </section>
+
+  <section class="kpi-grid kpi-grid-4 section-block" aria-label="Chỉ số toàn lớp">
+    <article class="panel kpi-card">
+      <span class="kpi-label">Sĩ số lớp</span>
+      <strong class="kpi-value">{{ dashboard.kpis.student_count }} SV</strong>
+      <span class="kpi-sub">Đã khảo sát đầu kỳ: {{ dashboard.kpis.placement_participation_count }} SV</span>
+    </article>
+    <article class="panel kpi-card">
+      <span class="kpi-label">Lượt nộp / Tỷ lệ đạt</span>
+      <strong class="kpi-value">{{ dashboard.kpis.overall_pass_rate }}%</strong>
+      <span class="kpi-sub">{{ dashboard.kpis.total_submissions }} bài nộp · {{ dashboard.kpis.completed_runs }} lượt chấm</span>
+    </article>
+    <article class="panel kpi-card">
+      <span class="kpi-label">Gợi ý AI / Hữu ích</span>
+      <strong class="kpi-value">
+        {% if dashboard.kpis.hint_helpful_rate is not none %}
+          {{ dashboard.kpis.hint_helpful_rate }}%
+        {% else %}
+          Chưa có
+        {% endif %}
+      </strong>
+      <span class="kpi-sub">{{ dashboard.kpis.hint_count }} gợi ý · {{ dashboard.kpis.rated_hint_count }} đánh giá</span>
+    </article>
+    <article class="panel kpi-card">
+      <span class="kpi-label">Cần Giảng viên hỗ trợ</span>
+      <strong class="kpi-value">{{ dashboard.kpis.open_escalation_count }} mở</strong>
+      <span class="kpi-sub">{{ dashboard.kpis.stuck_student_count }} lượt SV đang kẹt (≥3 gợi ý / ≥4 lần nộp)</span>
+    </article>
+  </section>
+
+  <section class="panel section-block" id="instructor-assignments">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Lộ trình Học phần theo Đề cương</p>
+        <h2>Quản lý Bài tập Tuần &amp; Cấu hình AI</h2>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Tuần</th>
+            <th>Tên Bài tập</th>
+            <th>Số bài</th>
+            <th>Chế độ AI</th>
+            <th>TB hoàn thành</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in dashboard.assignments %}
+            <tr>
+              <td><span class="week-badge">T{{ a.week_number }}</span></td>
+              <td>
+                <strong>{{ a.title }}</strong>
+                <div class="table-sub">{{ a.problem_keys | join(", ") }}</div>
+              </td>
+              <td>{{ a.problem_count }}</td>
+              <td>
+                <span class="status-pill {{ 'danger' if a.mode == 'exam' else 'success' }}">
+                  {{ 'Kiểm tra · AI tắt' if a.mode == 'exam' else 'Luyện tập · ' ~ (a.max_hint_quota_override if a.max_hint_quota_override is not none else 3) ~ ' gợi ý' }}
+                </span>
+              </td>
+              <td><strong>{{ a.avg_completion_pct }}%</strong></td>
+              <td class="table-actions">
+                <button
+                  type="button"
+                  class="mini-btn js-toggle-mode"
+                  data-assignment-id="{{ a.id }}"
+                  data-next-mode="{{ 'practice' if a.mode == 'exam' else 'exam' }}"
+                >
+                  {{ 'Mở lại AI' if a.mode == 'exam' else 'Tắt AI (Thi)' }}
+                </button>
+                <a class="mini-btn primary-mini" href="/api/instructor/assignments/{{ a.id }}/export-grades.csv">
+                  Xuất điểm CSV
+                </a>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted-copy">Chưa có bài tập tuần nào.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <details class="sub-panel-toggle">
+      <summary>+ Tạo Bài tập Tuần mới (hoặc Bài Kiểm tra tắt AI)</summary>
+      <form id="create-assignment-form" class="instructor-form">
+        <div class="form-grid-3">
+          <label>
+            <span>Tuần học</span>
+            <input name="week_number" type="number" min="1" max="52" value="5" required>
+          </label>
+          <label>
+            <span>Mã slug (không dấu)</span>
+            <input name="slug" type="text" placeholder="week-5-review" required>
+          </label>
+          <label>
+            <span>Chế độ AI</span>
+            <select name="mode">
+              <option value="practice">Luyện tập (Bật gợi ý AI)</option>
+              <option value="exam">Kiểm tra (Tắt AI)</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-grid-3">
+          <label>
+            <span>Tiêu đề Bài tập</span>
+            <input name="title" type="text" placeholder="Tuần 5 · Ôn tập tổng hợp" required>
+          </label>
+          <label>
+            <span>Hạn mức gợi ý (0–3)</span>
+            <input name="max_hint_quota_override" type="number" min="0" max="3" value="3">
+          </label>
+          <label>
+            <span>Link tài liệu / Slide</span>
+            <input name="resource_url" type="url" placeholder="https://...">
+          </label>
+        </div>
+        <label>
+          <span>Mô tả ngắn</span>
+          <textarea name="description" rows="2" placeholder="Hướng dẫn và mục tiêu của tuần học..."></textarea>
+        </label>
+        <div class="problem-checkbox-grid">
+          {% for p in dashboard.problems %}
+            <label class="checkbox-pill">
+              <input type="checkbox" name="problem_ids" value="{{ p.id }}">
+              <span>{{ p.source_key }} · {{ p.title }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        <div class="editor-actions">
+          <button class="button primary" type="submit">Tạo &amp; Công bố Bài tập Tuần</button>
+          <span id="create-assignment-status" role="status"></span>
+        </div>
+      </form>
+    </details>
+  </section>
+
+  <section class="section-block two-column-even">
+    <div class="panel">
+      <p class="eyebrow">Just-in-Time Teaching</p>
+      <h2>Lỗi phổ biến của cả lớp</h2>
+      <p class="muted-copy">Các ca kiểm thử bị trượt nhiều nhất giúp giảng viên chọn đúng phần cần giảng lại buổi tới.</p>
+      <div class="stack-list">
+        {% for item in dashboard.common_misconceptions %}
+          <article class="compact-item">
+            <div class="card-top-row">
+              <strong>{{ item.problem_key }} · {{ item.problem_title }}</strong>
+              <span class="status-pill danger">{{ item.fail_count }} lần sai</span>
+            </div>
+            <p class="muted-copy">Ca kiểm thử: <strong>{{ item.purpose }}</strong> ({{ item.error_status }})</p>
+          </article>
+        {% else %}
+          <p class="empty-state">Chưa có dữ liệu lỗi chấm bài.</p>
+        {% endfor %}
+      </div>
+
+      <h3 class="sub-heading">Phân bố Khảo sát Kiến thức Đầu kỳ</h3>
+      <div class="dist-grid">
+        {% for code in level_order %}
+          <div class="dist-cell">
+            <span class="level-badge small level-{{ code | lower }}">{{ code }}</span>
+            <strong>{{ dashboard.kpis.placement_level_distribution.get(code, 0) }} SV</strong>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="eyebrow">Đường lui AI-to-Human</p>
+      <h2>Sinh viên nhờ Hỗ trợ &amp; Đang Bế tắc</h2>
+      <div class="stack-list">
+        {% for esc in dashboard.escalations %}
+          <article class="compact-item {{ 'esc-open' if esc.status == 'open' else 'esc-resolved' }}">
+            <div class="card-top-row">
+              <strong>{{ esc.student_login }} · {{ esc.problem_key }}</strong>
+              <span class="status-pill {{ 'warning' if esc.status == 'open' else 'success' }}">
+                {{ 'Cần trả lời' if esc.status == 'open' else 'Đã trả lời' }}
+              </span>
+            </div>
+            <p class="hint-body">{{ esc.student_note }}</p>
+            {% if esc.source_code %}
+              <details>
+                <summary>Xem mã nguồn sinh viên nộp</summary>
+                <pre class="quiz-code"><code>{{ esc.source_code }}</code></pre>
+              </details>
+            {% endif %}
+            {% if esc.status == 'open' %}
+              <form class="inline-reply-form" data-escalation-id="{{ esc.id }}">
+                <input name="instructor_reply" type="text" placeholder="Nhập hướng dẫn ngắn cho sinh viên..." required>
+                <button class="mini-btn primary-mini" type="submit">Gửi phản hồi</button>
+              </form>
+            {% else %}
+              <p class="instructor-reply-box">Đã trả lời: {{ esc.instructor_reply }}</p>
+            {% endif %}
+          </article>
+        {% else %}
+          <p class="muted-copy">Hiện chưa có câu hỏi gửi lên từ sinh viên.</p>
+        {% endfor %}
+      </div>
+
+      {% if dashboard.stuck_students %}
+        <h3 class="sub-heading">Cảnh báo sớm (SV chưa đạt sau ≥3 gợi ý / ≥4 lần nộp)</h3>
+        <div class="stack-list">
+          {% for stu in dashboard.stuck_students %}
+            <div class="compact-item">
+              <strong>{{ stu.student_login }} ({{ stu.class_name }})</strong> — {{ stu.problem_key }} · {{ stu.attempts }} lần nộp, {{ stu.hints_used }} gợi ý
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel section-block">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Kiểm soát chất lượng Trợ giảng AI</p>
+        <h2>Nhật ký Gợi ý gần nhất &amp; Phản hồi của Sinh viên</h2>
+      </div>
+    </div>
+    <div class="stack-list">
+      {% for h in dashboard.recent_hints %}
+        <article class="compact-item">
+          <div class="card-top-row">
+            <strong>{{ h.student_login }} · {{ h.problem_key }} (Mức {{ h.level }})</strong>
+            <span class="status-pill {{ 'success' if h.student_rating == 'helpful' else ('danger' if h.student_rating == 'unhelpful' else 'neutral') }}">
+              {{ 'Hữu ích' if h.student_rating == 'helpful' else ('Chưa rõ' if h.student_rating == 'unhelpful' else 'Chưa đánh giá') }}
+            </span>
+          </div>
+          <p class="hint-body">{{ h.hint_text }}</p>
+        </article>
+      {% else %}
+        <p class="empty-state">Chưa có gợi ý AI nào được sinh ra.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section-block two-column-even">
+    <div class="panel">
+      <p class="eyebrow">Quản lý Sĩ số</p>
+      <h2>Nhập danh sách Sinh viên từ CSV</h2>
+      <p class="muted-copy">Định dạng dòng tiêu đề: <code>login_name,full_name,class_name,password</code> (cột <code>password</code> không bắt buộc; nếu có cần ≥12 ký tự).</p>
+      <form id="import-csv-form" class="instructor-form">
+        <textarea name="csv_text" rows="5" placeholder="login_name,full_name,class_name,password&#10;sv51,Nguyen Van A,KTPM-K18,&#10;sv52,Tran Thi B,KTPM-K18,"></textarea>
+        <div class="editor-actions">
+          <button class="button primary" type="submit">Nhập / Cập nhật danh sách</button>
+          <span id="import-csv-status" role="status"></span>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <p class="eyebrow">Problem Authoring Studio</p>
+      <h2>Soạn Bài tập mới (Tự kiểm chứng lời giải chuẩn)</h2>
+      <p class="muted-copy">Hệ thống tự chạy <code>reference_code</code> qua mọi test trong subprocess cô lập trước khi lưu vào CSDL.</p>
+      <form id="create-problem-form" class="instructor-form">
+        <div class="form-grid-3">
+          <label><span>Mã bài</span><input name="source_key" type="text" placeholder="EX01" required></label>
+          <label><span>Slug</span><input name="slug" type="text" placeholder="ex01-double-n" required></label>
+          <label>
+            <span>Kiểu I/O</span>
+            <select name="io_mode">
+              <option value="stdio">stdin/stdout (input/print)</option>
+              <option value="function">Viết hàm (JSON)</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-grid-3">
+          <label><span>Tiêu đề</span><input name="title" type="text" placeholder="Nhân đôi số nguyên" required></label>
+          <label>
+            <span>Độ khó</span>
+            <select name="difficulty_level">
+              {% for code in level_order %}<option value="{{ code }}">{{ code }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>
+            <span>Chủ đề</span>
+            <select name="topic_slug">
+              {% for slug, info in topic_definitions.items() %}<option value="{{ slug }}">{{ info.short_name }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <label><span>Đề bài</span><textarea name="statement" rows="2" required placeholder="Mô tả yêu cầu bài toán..."></textarea></label>
+        <div class="form-grid-2">
+          <label><span>Tên hàm (nếu chọn Viết hàm)</span><input name="function_name" type="text" value="solve"></label>
+          <label><span>Chữ ký hàm</span><input name="function_signature" type="text" value="solve(x)"></label>
+        </div>
+        <label><span>Lời giải chuẩn (<code>reference_code</code>)</span><textarea name="reference_code" rows="4" class="mono-input" required placeholder="n = int(input())&#10;print(n * 2)"></textarea></label>
+        <label>
+          <span>Danh sách Test cases (JSON array, có ít nhất 1 test <code>is_public: true</code>)</span>
+          <textarea name="tests_json" rows="4" class="mono-input" required>[{"args":["5\n"],"expected":"10\n","is_public":true,"purpose":"Số dương"},{"args":["-3\n"],"expected":"-6\n","is_public":false,"purpose":"Số âm"}]</textarea>
+        </label>
+        <div class="editor-actions">
+          <button class="button primary" type="submit">Kiểm chứng &amp; Lưu bài tập</button>
+          <span id="create-problem-status" role="status"></span>
+        </div>
+      </form>
+    </div>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', path='/instructor.js') }}" defer></script>
+{% endblock %}

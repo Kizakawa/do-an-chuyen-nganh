@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}{{ problem.title }} · Python Practice Lab{% endblock %}
+{% block content %}
+  <div class="two-column">
+    <section class="panel statement-panel">
+      <div class="badge-row">
+        <span class="problem-code">{{ problem.source_key }}</span>
+        <span class="level-badge small {{ level_info.accent }}">{{ problem.difficulty_level }}</span>
+        <span class="type-badge type-{{ problem.exercise_type }}">{{ exercise_type_info.label }}</span>
+        {% if io_mode == 'stdio' %}
+          <span class="io-badge">stdin/stdout</span>
+        {% endif %}
+        <span class="tag-pill">{{ topic_info.short_name }}</span>
+        <span class="tag-pill">+{{ problem.xp_reward }} XP</span>
+      </div>
+      <h1>{{ problem.title }}</h1>
+      <p>{{ problem.statement }}</p>
+
+      {% if problem.lesson_summary %}
+        <details class="lesson-box" open>
+          <summary>Gợi nhớ kiến thức cần lưu ý</summary>
+          <p>{{ problem.lesson_summary }}</p>
+          {% if problem.external_resource_url %}
+            <p class="resource-link-wrap">
+              <a href="{{ problem.external_resource_url }}" target="_blank" rel="noopener noreferrer">Mở tài liệu / Slide bài giảng của Giảng viên →</a>
+            </p>
+          {% endif %}
+        </details>
+      {% elif problem.external_resource_url %}
+        <p class="resource-link-wrap">
+          <a href="{{ problem.external_resource_url }}" target="_blank" rel="noopener noreferrer">Mở tài liệu / Slide bài giảng của Giảng viên →</a>
+        </p>
+      {% endif %}
+
+      {% if problem.exercise_type == 'debugging' %}
+        <div class="mode-callout debugging-callout">
+          <strong>Nhiệm vụ Săn lỗi (Bug Hunt):</strong>
+          Đoạn mã bên phải đã cài sẵn một lỗi tư duy phổ biến. Hãy đọc kết quả chạy thử, tìm đúng nguyên nhân và sửa trực tiếp trên trình soạn thảo.
+        </div>
+      {% elif problem.exercise_type == 'parsons' %}
+        <div class="mode-callout parsons-callout">
+          <strong>Nhiệm vụ Parsons (Sắp xếp khối lệnh):</strong>
+          Chọn các khối lệnh bên phải theo đúng thứ tự, điều chỉnh mức thụt lề (0–4 bậc) và <strong>loại bỏ dòng nhiễu</strong>. Mã Python sẽ tự động đồng bộ để bạn chạy thử &amp; nộp chấm!
+        </div>
+      {% elif io_mode == 'stdio' %}
+        <div class="mode-callout stdio-callout">
+          <strong>Dạng bài Vào/Ra chuẩn (stdin/stdout):</strong>
+          Chương trình đọc dữ liệu bằng <code>input()</code> và in kết quả bằng <code>print()</code> (không cần định nghĩa hàm).
+        </div>
+      {% endif %}
+
+      <h2>{{ 'Định dạng Vào / Ra' if io_mode == 'stdio' else 'Chữ ký hàm' }}</h2>
+      <pre><code>{{ problem.function_signature }}</code></pre>
+      <h2>Ràng buộc</h2>
+      <p>{{ problem.constraints_text }}</p>
+      <h2>Ví dụ công khai</h2>
+      <div class="examples">
+        {% for test in public_tests %}
+          <article class="example" data-test-index="{{ test.test_index }}" data-args="{{ test.arguments_json | tojson | forceescape }}" data-expected="{{ test.expected_json | tojson | forceescape }}">
+            <strong>Test {{ test.test_index }} — {{ test.purpose }}</strong>
+            {% if io_mode == 'stdio' %}
+              <div class="io-example-block">
+                <span>stdin</span>
+                <pre class="io-pre"><code>{{ test.arguments_json[0] if test.arguments_json else '' }}</code></pre>
+              </div>
+              <div class="io-example-block">
+                <span>stdout</span>
+                <pre class="io-pre"><code>{{ test.expected_json }}</code></pre>
+              </div>
+            {% else %}
+              <div><span>Đối số</span><code>{{ test.arguments_json | tojson }}</code></div>
+              <div><span>Kết quả</span><code>{{ test.expected_json | tojson }}</code></div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section
+      class="panel editor-panel"
+      data-problem-id="{{ problem.id }}"
+      data-problem-slug="{{ problem.slug }}"
+      data-function-name="{{ problem.function_name }}"
+      data-exercise-type="{{ problem.exercise_type }}"
+      data-io-mode="{{ io_mode }}"
+      data-xp-reward="{{ problem.xp_reward }}"
+      data-pyodide-index-url="{{ pyodide_index_url }}"
+      data-initial-code="{{ initial_code | forceescape }}"
+      data-parsons-blocks="{{ (safe_exercise_config.get('blocks', [])) | tojson | forceescape }}"
+    >
+      <div class="editor-heading">
+        <div>
+          <p class="eyebrow">
+            {% if problem.exercise_type == 'parsons' %}
+              Trình sắp xếp khối &amp; Mã Python
+            {% elif problem.exercise_type == 'debugging' %}
+              Mã lỗi cần sửa
+            {% elif io_mode == 'stdio' %}
+              Chương trình Python (stdin/stdout)
+            {% else %}
+              Mã của bạn
+            {% endif %}
+          </p>
+          <h2>Trình soạn thảo</h2>
+        </div>
+        <span id="submission-state" class="status-pill {{ 'success' if problem_state and problem_state.status in ['mastered_independent', 'completed_assisted'] else 'neutral' }}">
+          {{ problem_state.status_label if problem_state and problem_state.attempts > 0 else 'Chưa nộp' }}
+        </span>
+      </div>
+
+      {% if problem.exercise_type == 'parsons' %}
+        <section id="parsons-workspace" class="parsons-workspace" aria-label="Khu vực sắp xếp khối lệnh Parsons">
+          <div class="parsons-columns">
+            <div class="parsons-pane">
+              <h3>Kho khối lệnh (chú ý có dòng nhiễu)</h3>
+              <div id="parsons-bank" class="parsons-list"></div>
+            </div>
+            <div class="parsons-pane">
+              <div class="parsons-pane-header">
+                <h3>Lời giải của bạn</h3>
+                <button id="parsons-reset" class="mini-btn" type="button">Đặt lại</button>
+              </div>
+              <div id="parsons-solution" class="parsons-list"></div>
+            </div>
+          </div>
+          <p class="hint-meta">Bấm nút <code>+ Thêm</code> để đưa dòng vào lời giải; dùng <code>↑ ↓</code> đổi thứ tự và <code>← →</code> chỉnh mức thụt lề 4 dấu cách.</p>
+        </section>
+      {% endif %}
+
+      <div class="editor-toolbar">
+        <span id="draft-status" class="draft-status">Tự lưu bản nháp cục bộ · Hỗ trợ phím Tab</span>
+        <button id="reset-code" class="mini-btn" type="button">
+          {% if problem.exercise_type == 'debugging' %}Khôi phục mã lỗi gốc{% else %}Khôi phục khung mẫu{% endif %}
+        </button>
+      </div>
+
+      <label class="sr-only" for="source-code">Mã nguồn Python</label>
+      <div class="code-editor-wrapper">
+        <pre id="line-numbers" class="line-numbers" aria-hidden="true">1&#10;2</pre>
+        <textarea id="source-code" spellcheck="false">{{ initial_code }}</textarea>
+      </div>
+
+      <div class="editor-actions">
+        <button id="run-public-samples" class="button secondary" type="button">Chạy thử ví dụ (Client)</button>
+        <button id="submit-code" class="button primary" type="button">Nộp bài</button>
+        <span id="submit-message" role="status"></span>
+      </div>
+
+      <details class="custom-test-box">
+        <summary>
+          {% if io_mode == 'stdio' %}
+            Tự kiểm thử với dữ liệu <code>stdin</code> tự nhập (Pyodide)
+          {% else %}
+            Tự kiểm thử với dữ liệu của bạn &amp; xem lệnh <code>print()</code> (Pyodide)
+          {% endif %}
+        </summary>
+        {% if io_mode == 'stdio' %}
+          <p class="hint-meta">Nhập trực tiếp các dòng dữ liệu đầu vào (<code>stdin</code>) để chạy thử ngay trên trình duyệt:</p>
+          <div class="custom-test-controls stacked">
+            <label class="sr-only" for="custom-stdin-input">Dữ liệu stdin tự nhập</label>
+            <textarea id="custom-stdin-input" class="custom-stdin-area" rows="3" spellcheck="false">{{ public_tests[0].arguments_json[0] if public_tests and public_tests[0].arguments_json else '' }}</textarea>
+            <button id="run-custom-test" class="button secondary" type="button">Chạy thử stdin này</button>
+          </div>
+        {% else %}
+          <p class="hint-meta">Nhập mảng JSON các đối số truyền vào <code>{{ problem.function_signature }}</code> (ví dụ <code>{{ public_tests[0].arguments_json | tojson if public_tests else '[]' }}</code>).</p>
+          <div class="custom-test-controls">
+            <label class="sr-only" for="custom-args-input">Đối số JSON tự nhập</label>
+            <input id="custom-args-input" type="text" value="{{ public_tests[0].arguments_json | tojson | forceescape if public_tests else '[]' }}">
+            <button id="run-custom-test" class="button secondary" type="button">Chạy thử đối số này</button>
+          </div>
+        {% endif %}
+        <div id="custom-test-output" class="custom-output" hidden></div>
+      </details>
+
+      <section id="grading-result" class="result-box" hidden>
+        <h3>Kết quả chấm</h3>
+        <p id="result-summary"></p>
+        <div id="public-results"></div>
+      </section>
+
+      <section id="post-ac-card" class="post-ac-card" hidden>
+        <h3 id="post-ac-title">Chúc mừng! Bạn đã vượt qua toàn bộ kiểm thử!</h3>
+        <p id="post-ac-detail"></p>
+        <div class="editor-actions">
+          {% if next_recommended %}
+            <a class="button primary" href="/ui/problems/{{ next_recommended.slug }}">
+              Bài tiếp theo: {{ next_recommended.source_key }} · {{ next_recommended.title }}
+            </a>
+          {% endif %}
+          <a class="button secondary" href="/ui/dashboard">Về Bài tập Tuần</a>
+        </div>
+      </section>
+
+      <section id="hint-section" class="result-box hint-panel">
+        <div class="hint-header">
+          <div>
+            <p class="eyebrow">Hỗ trợ sư phạm (Scaffolding KM / KH)</p>
+            <h3>Gợi ý từ Trợ giảng AI</h3>
+          </div>
+          <span id="quota-badge" class="status-pill neutral">Còn 3/3 lượt</span>
+        </div>
+        <p id="quota-detail" class="hint-meta">
+          Chỉ khả dụng sau khi nộp bài chưa đạt kiểm thử. <strong>Không trừ điểm hay XP</strong> khi bạn dùng gợi ý.
+        </p>
+        <div class="editor-actions">
+          <button id="request-hint" class="button secondary" type="button" disabled>
+            Yêu cầu gợi ý
+          </button>
+          <span id="cooldown-timer" class="hint-cooldown" hidden></span>
+          <span id="hint-message" role="status"></span>
+        </div>
+        <div id="hint-list" class="hint-list"></div>
+
+        <section id="quota-fallback-box" class="fallback-box" hidden>
+          <h4>Đường lui hỗ trợ khi hết lượt gợi ý AI</h4>
+          <p class="hint-meta">Bạn đã dùng hết gợi ý tự động cho bài này. Hãy tham khảo bài mẫu tương tự bên dưới hoặc gửi câu hỏi trực tiếp cho Giảng viên / Trợ giảng.</p>
+          {% if worked_example %}
+            <details class="worked-example-box" open>
+              <summary>{{ worked_example.title }}</summary>
+              <p class="muted-copy">{{ worked_example.problem_prompt }}</p>
+              <pre class="quiz-code"><code>{{ worked_example.sample_code }}</code></pre>
+              <ul class="skill-bullets">
+                {% for tip in worked_example.checklist %}
+                  <li>{{ tip }}</li>
+                {% endfor %}
+              </ul>
+            </details>
+          {% endif %}
+          <form id="escalation-form" class="escalation-form">
+            <label for="escalation-note"><strong>Nhờ Giảng viên / Trợ giảng hỗ trợ trực tiếp:</strong></label>
+            <textarea id="escalation-note" rows="3" placeholder="Mô tả ngắn gọn chỗ bạn đang vướng (ví dụ: em đã xử lý danh sách rỗng nhưng Test 3 vẫn sai)..."></textarea>
+            <div class="editor-actions">
+              <button id="submit-escalation" class="button primary" type="submit">Gửi câu hỏi tới Giảng viên</button>
+              <span id="escalation-status" role="status"></span>
+            </div>
+          </form>
+          <div id="escalation-list" class="escalation-list"></div>
+        </section>
+      </section>
+
+      <p class="privacy-note">Test ẩn chỉ được tính vào kết quả tổng hợp; hệ thống không hiển thị dữ liệu test ẩn và không gửi giá trị test ẩn vào Prompt AI.</p>
+    </section>
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', path='/problem.js') }}" defer></script>
+{% endblock %}

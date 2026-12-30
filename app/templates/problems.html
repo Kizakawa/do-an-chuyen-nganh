@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Kho bài tập Python · Python Practice Lab{% endblock %}
+{% block content %}
+  <section class="hero compact">
+    <p class="eyebrow">Ngân hàng {{ profile.total_problems }} bài tập thực hành</p>
+    <h1>Kho bài tập Python (Hàm, stdin/stdout, Săn lỗi &amp; Parsons)</h1>
+    <p>
+      Hỗ trợ cả <strong>Vào/Ra chuẩn (<code>input()</code>/<code>print()</code>)</strong> sát đề thi phòng máy Việt Nam
+      lẫn bài <strong>Viết hàm</strong>, <strong>Săn lỗi</strong> và <strong>Sắp xếp khối lệnh (Parsons)</strong>.
+    </p>
+  </section>
+
+  <section class="compact-status-strip">
+    <div class="strip-left">
+      <span class="level-badge {{ profile.current_level_info.accent }}">{{ profile.current_level }}</span>
+      <div>
+        <strong>Nhóm độ khó đang luyện: {{ profile.current_level_info.name }}</strong>
+        <p class="strip-sub">
+          Đã hoàn thành {{ profile.solved_count }}/{{ profile.total_problems }} bài ·
+          {{ profile.xp_total }} XP (không trừ XP khi dùng gợi ý AI)
+        </p>
+      </div>
+    </div>
+    <div class="strip-actions">
+      <a class="button secondary" href="/ui/dashboard">Xem Bài tập Tuần</a>
+      <a class="button primary" href="/ui/placement">Khảo sát &amp; Khái niệm</a>
+    </div>
+  </section>
+
+  <section class="filter-bar panel" aria-label="Bộ lọc bài tập">
+    <div class="filter-group">
+      <span class="filter-label">Độ khó:</span>
+      <a class="filter-pill {{ 'active' if not active_level else '' }}"
+         href="/ui/problems?{% if active_type %}exercise_type={{ active_type }}&{% endif %}{% if active_io_mode %}io_mode={{ active_io_mode }}&{% endif %}{% if active_topic %}topic={{ active_topic }}{% endif %}">
+        Tất cả
+      </a>
+      {% for code in level_order %}
+        <a class="filter-pill {{ 'active' if active_level == code else '' }}"
+           href="/ui/problems?level={{ code }}{% if active_type %}&exercise_type={{ active_type }}{% endif %}{% if active_io_mode %}&io_mode={{ active_io_mode }}{% endif %}{% if active_topic %}&topic={{ active_topic }}{% endif %}">
+          {{ code }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="filter-group">
+      <span class="filter-label">Dạng bài:</span>
+      <a class="filter-pill {{ 'active' if not active_type else '' }}"
+         href="/ui/problems?{% if active_level %}level={{ active_level }}&{% endif %}{% if active_io_mode %}io_mode={{ active_io_mode }}&{% endif %}{% if active_topic %}topic={{ active_topic }}{% endif %}">
+        Tất cả
+      </a>
+      {% for code in ['coding', 'debugging', 'parsons'] %}
+        <a class="filter-pill {{ 'active' if active_type == code else '' }}"
+           href="/ui/problems?exercise_type={{ code }}{% if active_level %}&level={{ active_level }}{% endif %}{% if active_io_mode %}&io_mode={{ active_io_mode }}{% endif %}{% if active_topic %}&topic={{ active_topic }}{% endif %}">
+          {{ exercise_type_definitions[code].label }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="filter-group">
+      <span class="filter-label">Kiểu I/O:</span>
+      <a class="filter-pill {{ 'active' if not active_io_mode else '' }}"
+         href="/ui/problems?{% if active_level %}level={{ active_level }}&{% endif %}{% if active_type %}exercise_type={{ active_type }}&{% endif %}{% if active_topic %}topic={{ active_topic }}{% endif %}">
+        Tất cả
+      </a>
+      {% for code in ['function', 'stdio'] %}
+        <a class="filter-pill {{ 'active' if active_io_mode == code else '' }}"
+           href="/ui/problems?io_mode={{ code }}{% if active_level %}&level={{ active_level }}{% endif %}{% if active_type %}&exercise_type={{ active_type }}{% endif %}{% if active_topic %}&topic={{ active_topic }}{% endif %}">
+          {{ io_mode_definitions[code].label }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="filter-group">
+      <span class="filter-label">Chủ đề:</span>
+      <a class="filter-pill {{ 'active' if not active_topic else '' }}"
+         href="/ui/problems?{% if active_level %}level={{ active_level }}&{% endif %}{% if active_type %}exercise_type={{ active_type }}&{% endif %}{% if active_io_mode %}io_mode={{ active_io_mode }}{% endif %}">
+        Tất cả
+      </a>
+      {% for slug, topic in topic_definitions.items() %}
+        <a class="filter-pill {{ 'active' if active_topic == slug else '' }}"
+           href="/ui/problems?topic={{ slug }}{% if active_level %}&level={{ active_level }}{% endif %}{% if active_type %}&exercise_type={{ active_type }}{% endif %}{% if active_io_mode %}&io_mode={{ active_io_mode }}{% endif %}">
+          {{ topic.short_name }}
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="problem-grid" aria-label="Danh sách bài tập">
+    {% for problem in problems %}
+      {% set pstate = problem_progress.get(problem.id) %}
+      {% set topic_obj = topic_definitions.get(problem.topic_slug) %}
+      {% set type_obj = exercise_type_definitions.get(problem.exercise_type) %}
+      {% set io_mode_val = problem.io_mode if problem.io_mode is defined else 'function' %}
+      <article class="problem-card">
+        <div class="card-top-row">
+          <div class="badge-row">
+            <span class="problem-code">{{ problem.source_key }}</span>
+            <span class="level-badge small level-{{ problem.difficulty_level | lower }}">{{ problem.difficulty_level }}</span>
+            <span class="type-badge type-{{ problem.exercise_type }}">{{ type_obj.short_label if type_obj else problem.exercise_type }}</span>
+            {% if io_mode_val == 'stdio' %}
+              <span class="io-badge">stdin/stdout</span>
+            {% endif %}
+          </div>
+          {% if pstate %}
+            <span class="status-pill {{ 'success' if pstate.status in ['mastered_independent', 'completed_assisted'] else ('danger' if pstate.status == 'needs_attention' else ('warning' if pstate.status == 'in_progress' else 'neutral')) }}">
+              {{ pstate.status_label }}
+            </span>
+          {% endif %}
+        </div>
+        <h2>{{ problem.title }}</h2>
+        <code>{{ problem.function_signature }}</code>
+        <div class="card-meta">
+          <span>{{ topic_obj.short_name if topic_obj else problem.topic_slug }}</span>
+          <span>+{{ problem.xp_reward }} XP · ~{{ problem.estimated_minutes }}p</span>
+        </div>
+        <a class="button secondary" href="/ui/problems/{{ problem.slug }}">Mở bài</a>
+      </article>
+    {% else %}
+      <p class="empty-state">Không có bài tập nào khớp bộ lọc hiện tại. <a href="/ui/problems">Đặt lại bộ lọc</a>.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

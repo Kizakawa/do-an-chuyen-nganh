@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-cookie-name" content="{{ csrf_cookie_name }}">
+    <title>{% block title %}Luyện Python{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/app.css') }}">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/ui/dashboard">Python Practice Lab</a>
+      <nav aria-label="Điều hướng chính">
+        <a href="/ui/dashboard" class="{{ 'active' if active_nav == 'dashboard' else '' }}">Bài tập Tuần</a>
+        <a href="/ui/problems" class="{{ 'active' if active_nav == 'problems' else '' }}">Kho bài tập</a>
+        <a href="/ui/placement" class="{{ 'active' if active_nav == 'placement' else '' }}">Khảo sát &amp; Khái niệm</a>
+        <a href="/ui/history" class="{{ 'active' if active_nav == 'history' else '' }}">Lịch sử</a>
+        {% if student_role == "instructor" %}
+          <a href="/ui/instructor" class="nav-instructor {{ 'active' if active_nav == 'instructor' else '' }}">Quản lý Lớp (GV)</a>
+        {% endif %}
+      </nav>
+      <div class="header-account">
+        <span class="student">
+          {{ 'Giảng viên' if student_role == 'instructor' else 'Sinh viên' }}: {{ student.login_name }}
+        </span>
+        {% if auth_mode == "demo" %}
+          <button
+            class="switch-role-button"
+            id="demo-role-switch"
+            type="button"
+            data-target-login="{{ 'demo' if student_role == 'instructor' else 'gv01' }}"
+            data-target-url="{{ '/ui/dashboard' if student_role == 'instructor' else '/ui/instructor' }}"
+          >
+            {{ 'Demo: Về SV' if student_role == 'instructor' else 'Demo: Góc nhìn GV' }}
+          </button>
+        {% endif %}
+        {% if auth_mode == "session" %}
+          <button class="logout-button" id="logout" type="button">Đăng xuất</button>
+        {% endif %}
+      </div>
+    </header>
+    <main class="page-shell">
+      {% block content %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+    <script src="{{ url_for('static', path='/auth.js') }}" defer></script>
+  </body>
+</html>

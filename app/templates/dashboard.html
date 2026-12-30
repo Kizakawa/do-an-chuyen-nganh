@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Bài tập Tuần &amp; Tiến độ · Python Practice Lab{% endblock %}
+{% block content %}
+  <section class="level-banner">
+    <div class="level-banner-main">
+      <p class="eyebrow">Nền tảng Luyện tập Python có Trợ giảng AI Kiểm soát Sư phạm</p>
+      <div class="level-title-row">
+        <h1>Xin chào, {{ student.login_name }}</h1>
+      </div>
+      <p class="level-tagline">
+        Hoàn thành các <strong>Bài tập Tuần</strong> do giảng viên giao theo đề cương học phần.
+        Bạn <strong>không bị trừ điểm hay XP</strong> khi chủ động xin gợi ý ở bài luyện tập.
+      </p>
+      <p class="level-source">{{ profile.level_source_label }}</p>
+
+      <div class="editor-actions">
+        <a class="button primary" href="/ui/problems">Mở kho {{ profile.total_problems }} bài tập</a>
+        <a class="button secondary" href="/ui/placement">
+          {% if profile.has_completed_placement %}
+            Xem lại Khảo sát &amp; Khái niệm
+          {% else %}
+            Khảo sát kiến thức đầu kỳ (3 phút)
+          {% endif %}
+        </a>
+        {% if student_role == "instructor" %}
+          <a class="button secondary" href="/ui/instructor">Mở Bảng điều khiển Giảng viên</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="kpi-grid" aria-label="Chỉ số học tập tổng quan">
+      <article class="kpi-card">
+        <span class="kpi-label">Điểm luyện tập (XP)</span>
+        <strong class="kpi-value">{{ profile.xp_total }} XP</strong>
+        <span class="kpi-sub">100% XP dù tự giải hay dùng gợi ý</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Tiến độ toàn kho</span>
+        <strong class="kpi-value">{{ profile.solved_count }}/{{ profile.total_problems }}</strong>
+        <span class="kpi-sub">{{ profile.overall_completion_pct }}% bài thực hành</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Tỷ lệ tự giải (tham khảo)</span>
+        <strong class="kpi-value">{{ profile.independence_rate }}%</strong>
+        <span class="kpi-sub">{{ profile.independent_count }} bài không cần gợi ý</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Khảo sát đầu kỳ</span>
+        {% if profile.latest_placement %}
+          <strong class="kpi-value">{{ profile.latest_placement.total_score }}/{{ profile.latest_placement.max_score }}</strong>
+          <span class="kpi-sub">Gợi ý ôn: {{ profile.latest_placement.assessed_level }}</span>
+        {% else %}
+          <strong class="kpi-value">Chưa làm</strong>
+          <span class="kpi-sub">8 câu tham khảo cho SV &amp; GV</span>
+        {% endif %}
+      </article>
+    </div>
+  </section>
+
+  {% if assignments %}
+  <section class="section-block" id="weekly-assignments">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Lộ trình Học phần Thực tế</p>
+        <h2>Bài tập Giảng viên giao theo Tuần</h2>
+      </div>
+    </div>
+    <div class="assignment-grid">
+      {% for a in assignments %}
+        <article class="panel assignment-card {{ 'assignment-exam' if a.mode == 'exam' else '' }}">
+          <div class="card-top-row">
+            <div class="badge-row">
+              <span class="week-badge">Tuần {{ a.week_number }}</span>
+              <span class="status-pill {{ 'danger' if a.mode == 'exam' or a.max_hint_quota_override == 0 else 'success' }}">
+                {{ a.ai_policy_label }}
+              </span>
+            </div>
+            <span class="tag-pill">{{ a.solved_count }}/{{ a.total_count }} đạt · {{ a.earned_points }}/{{ a.max_points }} điểm</span>
+          </div>
+          <h3>{{ a.title }}</h3>
+          <p class="muted-copy">{{ a.description }}</p>
+          <div class="assignment-meta-row">
+            {% if a.due_at %}
+              <span>Hạn nộp: <strong>{{ a.due_at[:10] }}</strong></span>
+            {% endif %}
+            {% if a.resource_url %}
+              <a class="inline-link-plain" href="{{ a.resource_url }}" target="_blank" rel="noopener noreferrer">Tài liệu / Slide giảng viên →</a>
+            {% endif %}
+          </div>
+          <progress class="meter" value="{{ a.completion_pct }}" max="100"></progress>
+          <div class="assignment-problem-list">
+            {% for p in a.problems %}
+              <a class="assignment-chip chip-{{ p.status }}" href="/ui/problems/{{ p.slug }}">
+                <strong>{{ p.source_key }}</strong>
+                <span>{{ p.title }}</span>
+                {% if p.io_mode == 'stdio' %}
+                  <em class="mini-io">stdio</em>
+                {% endif %}
+              </a>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if profile.recommended_next %}
+  <section class="section-block">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Gợi ý luyện thêm</p>
+        <h2>Bài tập đề xuất tiếp theo</h2>
+      </div>
+      <a class="button secondary" href="/ui/problems">Xem toàn bộ {{ profile.total_problems }} bài</a>
+    </div>
+    <div class="rec-grid">
+      {% for rec in profile.recommended_next %}
+        <article class="panel rec-card">
+          <div class="badge-row">
+            <span class="level-badge small level-{{ rec.difficulty_level | lower }}">{{ rec.difficulty_level }}</span>
+            <span class="type-badge type-{{ rec.exercise_type }}">{{ rec.exercise_type_label }}</span>
+            <span class="tag-pill">{{ rec.tag }}</span>
+          </div>
+          <h3>{{ rec.source_key }} · {{ rec.title }}</h3>
+          <p class="rec-reason">{{ rec.reason }}</p>
+          <div class="card-meta">
+            <span>{{ rec.topic_name }}</span>
+            <span>+{{ rec.xp_reward }} XP · ~{{ rec.estimated_minutes }} phút</span>
+          </div>
+          <a class="button primary" href="/ui/problems/{{ rec.slug }}">Bắt đầu làm</a>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="section-block">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Phân nhóm độ khó bài tập</p>
+        <h2>Tiến độ luyện tập theo Độ khó (L1 → L4)</h2>
+      </div>
+    </div>
+    <p class="muted-copy">L1–L4 chỉ là nhãn độ khó của từng bài tập (mọi bài đều mở tự do theo đề cương học phần).</p>
+    <div class="roadmap-grid">
+      {% for lvl in profile.levels %}
+        <article class="panel roadmap-card status-{{ lvl.tier_status }}">
+          <div class="badge-row">
+            <span class="level-badge {{ lvl.accent }}">{{ lvl.code }}</span>
+            <span class="status-pill {{ 'success' if lvl.tier_status in ['mastered', 'completed'] else ('neutral' if lvl.tier_status == 'upcoming' else 'warning') }}">
+              {{ lvl.tier_status_label }}
+            </span>
+          </div>
+          <h3>{{ lvl.name }}</h3>
+          <p class="muted-copy">{{ lvl.tagline }}</p>
+          <ul class="skill-bullets">
+            {% for skill in lvl.target_skills %}
+              <li>{{ skill }}</li>
+            {% endfor %}
+          </ul>
+          <div class="meter-block">
+            <div class="meter-row">
+              <span>Đã hoàn thành: {{ lvl.solved_problems }}/{{ lvl.total_problems }}</span>
+              <strong>{{ lvl.completion_pct }}%</strong>
+            </div>
+            <progress class="meter" value="{{ lvl.completion_pct }}" max="100"></progress>
+            <p class="concept-mini">
+              Đọc hiểu vết chạy {{ lvl.code }}:
+              {% if lvl.concept_check.passed %}
+                <strong class="text-success">Đã đạt ({{ lvl.concept_check.best_score }}/{{ lvl.concept_check.max_score }})</strong>
+              {% else %}
+                <a href="/ui/placement#{{ lvl.concept_check.module_key }}">Chưa đạt · Làm ngay</a>
+              {% endif %}
+            </p>
+          </div>
+          <a class="button secondary" href="/ui/problems?level={{ lvl.code }}">Lọc bài {{ lvl.code }}</a>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section-block two-column-even">
+    <div class="panel">
+      <p class="eyebrow">Theo dõi chủ đề</p>
+      <h2>Mức hoàn thành theo 6 chủ đề kiến thức</h2>
+      <p class="muted-copy">Giúp bạn tự nhận diện chủ đề nào cần luyện thêm trước buổi kiểm tra.</p>
+      <div class="topic-list">
+        {% for topic in profile.topics %}
+          <article class="topic-row">
+            <div class="topic-row-header">
+              <div>
+                <a href="/ui/problems?topic={{ topic.slug }}"><strong>{{ topic.name }}</strong></a>
+                <span class="topic-sub">{{ topic.solved_problems }}/{{ topic.total_problems }} bài · {{ topic.source_note }}</span>
+              </div>
+              <span class="status-pill {{ 'success' if topic.band == 'strong' else ('danger' if topic.band == 'weak' else 'neutral') }}">
+                {{ topic.mastery_score }}% · {{ topic.band_label }}
+              </span>
+            </div>
+            <progress class="meter" value="{{ topic.mastery_score }}" max="100"></progress>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="eyebrow">Đa dạng phương thức</p>
+      <h2>Tiến độ theo 4 dạng bài tập sư phạm</h2>
+      <p class="muted-copy">Kết hợp đọc hiểu, sắp xếp khối lệnh, săn lỗi và viết mã (gồm cả hàm &amp; stdin/stdout).</p>
+      <div class="format-list">
+        {% for fmt in profile.formats %}
+          <article class="format-card">
+            <div class="format-card-header">
+              <span class="type-badge type-{{ fmt.code }}">{{ fmt.label }}</span>
+              <strong>{{ fmt.solved }}/{{ fmt.total }} đạt</strong>
+            </div>
+            <p class="muted-copy">{{ fmt.pedagogical_role }}</p>
+            {% set pct = ((fmt.solved * 100) // fmt.total) if fmt.total else 0 %}
+            <progress class="meter" value="{{ pct }}" max="100"></progress>
+            {% if fmt.code == 'concept_check' %}
+              <a class="inline-link" href="/ui/placement#concept-section">Luyện các mô-đun Khái niệm →</a>
+            {% else %}
+              <a class="inline-link" href="/ui/problems?exercise_type={{ fmt.code }}">Lọc bài dạng {{ fmt.short_label }} →</a>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endblock %}
